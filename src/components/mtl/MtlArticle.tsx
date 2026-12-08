@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Language } from '../../translations';
 import { mtlPdf, mtlSections, references } from '../../content/mtl';
 import { blue, jade, peach, lilac, sample, Figure, Legend, Plot2D, Plot3D } from './Plots';
@@ -136,6 +136,9 @@ function figures(language: Language): Record<string, ReactNode> {
 export default function MtlArticle({ language }: { language: Language }) {
   const pt = language === 'pt';
   const artwork = figures(language);
+  useLayoutEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  }, []);
   return <div className="mtl-article">
     <div className="mtl-byline"><strong>Andrey Souza</strong><span>·</span><span>{pt ? 'Engenharia de Computação, FURG' : 'Computer Engineering, FURG'}</span></div>
     <div className="mtl-actions"><a href={mtlPdf} download>{pt ? 'Baixar o artigo original (PDF, PT)' : 'Download the original article (PDF, PT)'}</a></div>
