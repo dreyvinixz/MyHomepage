@@ -67,13 +67,13 @@ type Surface = {
   x: XY; y: XY; fn: (x: number, y: number) => number; color: string; meshOnly?: boolean;
 };
 
-export function Plot3D({ language, title, bounds, axes, surfaces = [], lines = [], cubes = [] }: {
+export function Plot3D({ language, title, bounds, axes, surfaces = [], lines = [], cubes = [], initialView = [-42, 29] }: {
   language: Language; title: string; bounds: [XYZ, XYZ]; axes: [string, string, string];
-  surfaces?: Surface[]; lines?: SpatialSeries[]; cubes?: XYZ[];
+  surfaces?: Surface[]; lines?: SpatialSeries[]; cubes?: XYZ[]; initialView?: XY;
 }) {
   const pt = language === 'pt';
-  const [yaw, setYaw] = useState(-42);
-  const [pitch, setPitch] = useState(29);
+  const [yaw, setYaw] = useState(initialView[0]);
+  const [pitch, setPitch] = useState(initialView[1]);
   const a = yaw * Math.PI / 180;
   const b = pitch * Math.PI / 180;
   const [lo, hi] = bounds;
@@ -134,7 +134,7 @@ export function Plot3D({ language, title, bounds, axes, surfaces = [], lines = [
     <div className="mtl-view-controls">
       <label>{pt ? 'Rotação' : 'Rotation'} <input type="range" min="-180" max="180" value={yaw} onChange={event => setYaw(+event.target.value)} /></label>
       <label>{pt ? 'Inclinação' : 'Tilt'} <input type="range" min="10" max="75" value={pitch} onChange={event => setPitch(+event.target.value)} /></label>
-      <button type="button" onClick={() => { setYaw(-42); setPitch(29); }}>{pt ? 'Restaurar vista' : 'Reset view'}</button>
+      <button type="button" onClick={() => { setYaw(initialView[0]); setPitch(initialView[1]); }}>{pt ? 'Restaurar vista' : 'Reset view'}</button>
     </div>
   </>;
 }

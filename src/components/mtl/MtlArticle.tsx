@@ -141,7 +141,7 @@ function figures(language: Language): Record<string, ReactNode> {
           series={[{ color: blue, points: weights.map((value, i) => [i + 1, value]), kind: 'bars' }]} />
       </Figure>
       <Figure title={surfaceTitle} caption={t('q₁₅ = 0.75 and T = 2. The highlighted point is the worked example (q₅ = 0.80, q₁₀ ≈ 0.951, α₁₀ ≈ 0.353).', 'q₁₅ = 0,75 e T = 2. O ponto em destaque é o exemplo numérico (q₅ = 0,80, q₁₀ ≈ 0,951, α₁₀ ≈ 0,353).')}>
-        <Plot3D language={language} title={surfaceTitle} bounds={[[0, 0, .2], [1.6, 1.6, .5]]} axes={['q₅', 'q₁₀', 'α₁₀']}
+        <Plot3D language={language} title={surfaceTitle} initialView={[105, 38]} bounds={[[0, 0, .2], [1.6, 1.6, .5]]} axes={['q₅', 'q₁₀', 'α₁₀']}
           surfaces={[{ x: [0, 1.6], y: [0, 1.6], color: blue, fn: (x, y) => Math.exp(y / 2) / (Math.exp(x / 2) + Math.exp(y / 2) + Math.exp(.75 / 2)) }]}
           lines={[{ points: [[ratio[0], ratio[1], weights[1]]], color: peach, labels: { 0: 'α₁₀' } }]} />
       </Figure>
