@@ -15,7 +15,7 @@ function localizedNumber(language: Language, digits: number) {
   return new Intl.NumberFormat(language === 'pt' ? 'pt-BR' : 'en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-function useFlowAnimation() {
+export function useFlowAnimation() {
   const [animation, setAnimation] = useState<Animation | null>(null);
   const [runCount, setRunCount] = useState(0);
   useEffect(() => {
@@ -43,9 +43,9 @@ function HiddenControls({ language, hidden, setHidden }: { language: Language; h
     </label>)}
   </div>;
 }
-function Connectors({ paths, stage }: { paths: string[]; stage: number }) {
+export function Connectors({ paths, stage }: { paths: string[]; stage: number }) {
   return <svg className="mtl-connectors" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
-    {paths.map((path, i) => <g key={path}><path className="mtl-connection" d={path} data-highlight={paths.length > 1 ? i : undefined} /><path className="mtl-pulse" d={path} pathLength={1} data-stage={stage} /></g>)}
+    {paths.map((path, i) => <g key={path}><path className="mtl-connection" d={path} data-highlight={paths.length > 1 ? i : undefined} /><path className="mtl-pulse" d={path} pathLength={1} data-stage={stage} data-route={paths.length > 1 ? i : undefined} /></g>)}
   </svg>;
 }
 
@@ -215,7 +215,7 @@ export function DwaSimulator({ language }: { language: Language }) {
 
 const iterations = 10;
 
-export function DescentSimulator({ language }: { language: Language }) {
+export function DescentSimulator({ language, initialV = -1.7 }: { language: Language; initialV?: number }) {
   const pt = language === 'pt';
   const [rate, setRate] = useState(.35);
   const [step, setStep] = useState(0);
@@ -223,7 +223,7 @@ export function DescentSimulator({ language }: { language: Language }) {
   const title = pt ? 'Descida do gradiente em dois parâmetros' : 'Gradient descent in two parameters';
   const path = Array.from({ length: step + 1 }, (_, i): [number, number, number] => {
     const u = 1.9 * (1 - rate) ** i;
-    const v = -1.7 * (1 - 2 * rate) ** i;
+    const v = initialV * (1 - 2 * rate) ** i;
     return [u, v, quadratic(u, v)];
   });
   const [u, v, value] = path[step];
