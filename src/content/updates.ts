@@ -1,3 +1,5 @@
+export const mtlSlug = 'multitask-learning-financial-time-series';
+
 export type UpdateCategory = 'article' | 'youtube' | 'instagram' | 'linkedin';
 export type LocalizedText = { en: string; pt: string };
 export type Update = {
@@ -12,5 +14,18 @@ export type Update = {
   body?: { en: string[]; pt: string[] };
 };
 
-// Add published entries here; see README.md for the format.
-export const updates: Update[] = [];
+export const updates: Update[] = [
+  {
+    slug: mtlSlug,
+    date: '2026-12-07',
+    category: 'article',
+    title: {
+      en: 'Mathematical foundations of multitask learning in financial time series',
+      pt: 'Fundamentos matemáticos do aprendizado multitarefa em séries financeiras',
+    },
+    summary: {
+      en: 'Follow one synthetic price window through a shared GRU, three prediction horizons, adaptive loss weighting, and gradient updates. Explore the equations with 2D and interactive 3D figures.',
+      pt: 'Veja como uma GRU compartilhada transforma uma janela de preços sintéticos em previsões para três horizontes e como as perdas ponderadas orientam a atualização dos parâmetros. Explore as equações com figuras 2D e 3D interativas.',
+    },
+  },
+];

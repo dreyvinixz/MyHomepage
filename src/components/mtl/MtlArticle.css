@@ -1,0 +1,50 @@
+.mtl-article { color:#d8e4f5; font-size:1rem; line-height:1.76; }
+.mtl-byline,.mtl-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:18px; font-size:.88rem; }
+.mtl-byline strong { color:#eff6ff; font-weight:600; }
+.mtl-article a { color:#a8ccff; text-decoration:underline; text-underline-offset:.21em; }
+.mtl-article a:hover { color:#fff; }
+.mtl-actions a,.mtl-view-controls button { border:1px solid #3a5375; border-radius:6px; padding:7px 12px; background:#121e30; }
+.mtl-actions a { text-decoration:none; }
+.mtl-figure { margin:26px 0; padding:18px; border:1px solid #2b3e5a; border-radius:12px; background:#101a2a; overflow:hidden; }
+.mtl-figure h3 { color:#edf5ff; font-weight:620; font-size:1.05rem; margin:0 0 6px; }
+.mtl-figure figcaption { color:#b4c8e4; margin-top:12px; font-size:.86rem; line-height:1.55; }
+.mtl-plot { display:block; width:100%; height:auto; margin:5px auto; max-width:650px; }
+.mtl-plot text { fill:#d2e2f6; font:14px system-ui,sans-serif; }
+.mtl-plot-3d text { font-weight:650; }
+.mtl-plot .mtl-point-label { paint-order:stroke; stroke:#101a2a; stroke-width:4px; }
+.mtl-legend { list-style:none; display:flex; flex-wrap:wrap; gap:4px 16px; justify-content:center; margin:0; padding:0; font-size:.83rem; }
+.mtl-legend i { display:inline-block; width:10px; height:10px; margin-inline-end:6px; border-radius:2px; }
+.mtl-view-controls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:10px 16px; font-size:.83rem; }
+.mtl-view-controls label { display:flex; align-items:center; gap:8px; }
+.mtl-view-controls input { accent-color:#81baff; width:100px; }
+.mtl-view-controls button { color:#dceaff; cursor:pointer; }
+.mtl-view-controls button:hover { border-color:#81baff; }
+.mtl-contents { padding:22px; margin:38px 0 0; border:1px solid #2b3e5a; border-radius:10px; }
+.mtl-contents h2 { margin:0 0 8px; font-size:1rem; font-weight:600; color:#eff6ff; }
+.mtl-contents ol { list-style:decimal inside; display:grid; grid-template-columns:1fr 1fr; gap:5px 16px; font-size:.9rem; }
+.mtl-section { border-top:1px solid #29384f; margin-top:46px; padding-top:28px; scroll-margin-top:18px; }
+.mtl-section h2 { color:#eff6ff; font-size:clamp(1.5rem,4vw,2rem); letter-spacing:-.035em; line-height:1.22; margin:0 0 18px; }
+.mtl-section p { margin:0 0 14px; }
+.mtl-equations { border-inline-start:2px solid #6ba5f0; background:#101a2a; border-radius:0 6px 6px 0; margin:22px 0; padding:10px 14px; color:#e9f3ff; font-family:'Cambria Math','STIX Two Math',serif; font-size:1.12rem; overflow-wrap:anywhere; }
+.mtl-equations div { margin:4px 0; }
+.mtl-table-scroll { overflow-x:auto; }
+.mtl-table { width:100%; border-collapse:collapse; font-size:.86rem; font-variant-numeric:tabular-nums; margin:16px 0; }
+.mtl-table caption { color:#bfcee5; text-align:left; margin-bottom:10px; font-size:.9rem; }
+.mtl-table td,.mtl-table th { padding:8px; border-bottom:1px solid #29384f; text-align:left; white-space:nowrap; }
+.mtl-table th { color:#eef5ff; font-weight:600; }
+.mtl-flow { display:flex; flex-direction:column; align-items:center; text-align:center; color:#a5cafd; font-size:.8rem; padding:14px 0 2px; }
+.mtl-node { display:flex; flex-direction:column; gap:1px; align-items:center; padding:7px 12px; min-width:92px; border:1px solid #426488; border-radius:6px; background:#172940; color:#dbeaff; text-align:center; }
+.mtl-node b { color:#f2f8ff; font-weight:650; }
+.mtl-branches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; max-width:100%; }
+.mtl-branches div { min-width:0; }
+.mtl-objective { border-color:#c1a9ff; }
+.mtl-recurrence { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:7px; color:#a8ccff; font-size:.83rem; margin:20px 0; }
+.mtl-references { list-style:disc; padding-left:20px; }
+.mtl-references li { margin:7px 0; }
+@media(max-width:580px) {
+  .mtl-contents ol { grid-template-columns:1fr; }
+  .mtl-figure { padding:12px; margin-inline:-4px; }
+  .mtl-node { min-width:0; padding:6px 8px; }
+  .mtl-view-controls input { width:78px; }
+  .mtl-plot text { font-size:17px; }
+}
