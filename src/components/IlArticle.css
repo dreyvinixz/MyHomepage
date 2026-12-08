@@ -1,0 +1,6 @@
+.il-backprop-row { width:100%; display:flex; flex-direction:column; align-items:center; }
+.il-simulator[data-motion="backward"][data-active="0"] .mtl-pulse[data-route]:not([data-route="0"]),
+.il-simulator[data-motion="backward"][data-active="1"] .mtl-pulse[data-route]:not([data-route="1"]),
+.il-simulator[data-motion="backward"][data-active="2"] .mtl-pulse[data-route]:not([data-route="2"]) { animation:none; }
+.il-simulator[data-motion="backward"] .mtl-pulse[data-stage="3"] { animation:none; }
+.il-simulator[data-motion="backward"] .mtl-flow-receiver:not([aria-pressed="true"]) { border-color:#426488; }
