@@ -2,28 +2,18 @@ import type { ReactNode } from 'react';
 import type { Language } from '../../translations';
 import { mtlPdf, mtlSections, references } from '../../content/mtl';
 import { blue, jade, peach, lilac, sample, Figure, Legend, Plot2D, Plot3D } from './Plots';
+import { DescentSimulator, DwaSimulator, FlowSimulator } from './Simulators';
+import { evaluateHeads, first, horizons, initialHidden, quadratic, ratio, second, targets, weights } from './model';
 import './MtlArticle.css';
 
-const horizons = [5, 10, 15];
 const colors = [blue, peach, jade];
-const logits = [[-.8, 1.4], [.1, 1], [1.1, -.2]];
-const p = logits.map(([a, b]) => 1 / (1 + Math.exp(a - b)));
-const targets = [1, 0, 0];
-const loss = p.map((value, i) => -Math.log(targets[i] ? value : 1 - value));
-const first = [.8, .85, .9];
-const second = [.64, .808, .675];
-const ratio = second.map((value, i) => value / first[i]);
-const exponentials = ratio.map(value => Math.exp(value / 2));
-const weights = exponentials.map(value => value / exponentials.reduce((a, b) => a + b));
+const results = evaluateHeads(initialHidden);
+const logits = results.map(result => result.logits);
+const p = results.map(result => result.probability);
+const loss = results.map(result => result.loss);
 const gradient = [[-3 * (1 - p[0]), -(1 - p[0]), 2 * (1 - p[0])], [p[1], p[1], -p[1]], [-2 * p[2], 0, p[2]]];
 const combined = gradient[0].map((_, i) => gradient.reduce((sum, g, j) => sum + g[i] * weights[j], 0));
 const price = sample(60, 1, 60, s => 130000 + 4.8 * (s - 1) + 65 * Math.sin((s - 1) * .32) + 24 * Math.sin((s - 1) * 1.8) - Math.max(0, s - 45) * 13);
-const quadratic = (u: number, v: number) => (u * u + 2 * v * v) / 2;
-const trajectory = Array.from({ length: 10 }, (_, i): [number, number, number] => {
-  const u = 1.9 * .65 ** i;
-  const v = -1.7 * .30 ** i;
-  return [u, v, quadratic(u, v)];
-});
 const cubePositions = Array.from({ length: 24 }, (_, i): [number, number, number] => [Math.floor(i / 6), Math.floor(i / 2) % 3, i % 2]);
 
 function Table({ headers, rows, caption }: { headers: ReactNode[]; rows: ReactNode[][]; caption: string }) {
@@ -34,26 +24,6 @@ function Table({ headers, rows, caption }: { headers: ReactNode[]; rows: ReactNo
   </table></div>;
 }
 
-function Flow({ pt }: { pt: boolean }) {
-  return <Figure title={pt ? 'Da janela à perda multitarefa' : 'From the window to the multitask loss'}
-    caption={pt ? 'As três cabeças usam o mesmo estado final da GRU. Durante o treinamento, os gradientes das três perdas retornam ao encoder por BPTT.'
-      : 'All three heads use the same final GRU state. During training, BPTT sends gradients from all three losses back through the encoder.'}>
-    <div className="mtl-flow">
-      <div className="mtl-node">{pt ? 'Janela causal' : 'Causal window'} <b>X ∈ ℝ⁶⁰ˣ⁵</b></div>
-      <span aria-hidden="true">↓</span>
-      <div className="mtl-node">{pt ? 'GRU compartilhada' : 'Shared GRU'} <b>H = h₆₀</b></div>
-      <div className="mtl-branches">{horizons.map((k, i) => <div key={k}>
-        <span aria-hidden="true">↓</span>
-        <div className="mtl-node" style={{ borderColor: colors[i] }}>{pt ? 'Cabeça' : 'Head'} <b>{k} min</b></div>
-        <span aria-hidden="true">↓</span>
-        <div className="mtl-node">{pt ? 'Perda' : 'Loss'} <b>{['ℒ₅', 'ℒ₁₀', 'ℒ₁₅'][i]}</b></div>
-        <span aria-hidden="true">↓</span>
-      </div>)}</div>
-      <div className="mtl-node mtl-objective">{pt ? 'Média ponderada' : 'Weighted mean'} <b>∑ₖ αₖℒₖ</b></div>
-    </div>
-  </Figure>;
-}
-
 function figures(language: Language): Record<string, ReactNode> {
   const pt = language === 'pt';
   const t = (en: string, br: string) => pt ? br : en;
@@ -62,10 +32,8 @@ function figures(language: Language): Record<string, ReactNode> {
   const causalTitle = t('Synthetic price window', 'Janela sintética de preço');
   const stateTitle = t('Hidden-state trajectory', 'Trajetória do estado oculto');
   const lossTitle = t('Loss for each true class', 'Perda para cada classe verdadeira');
-  const surfaceTitle = t('Weight of the 10-minute task', 'Peso da tarefa de 10 minutos');
   const gradientTitle = t('Gradients in the shared state', 'Gradientes no estado compartilhado');
   const descentTitle = t('Gradient descent in one parameter', 'Descida do gradiente em um parâmetro');
-  const bowlTitle = t('Gradient descent in two parameters', 'Descida do gradiente em dois parâmetros');
   const tangentTitle = t('The surface and its tangent plane', 'A superfície e seu plano tangente');
   const updateTitle = t('One update to the 10-minute head', 'Uma atualização na cabeça de 10 minutos');
   const tensorTitle = t('The probability tensor', 'O tensor de probabilidades');
@@ -140,11 +108,7 @@ function figures(language: Language): Record<string, ReactNode> {
         <Plot2D title={t('DWA weights at epoch three', 'Pesos DWA na terceira época')} xLabel={t('Horizon', 'Horizonte')} yLabel={t('Weight', 'Peso')} xTicks={[0, 1, 2, 3, 4]} xNames={['', '5 min', '10 min', '15 min', '']} yTicks={[0, .1, .2, .3, .4]} locale={locale} reference={{ axis: 'y', value: 1 / 3 }}
           series={[{ color: blue, points: weights.map((value, i) => [i + 1, value]), kind: 'bars' }]} />
       </Figure>
-      <Figure title={surfaceTitle} caption={t('q₁₅ = 0.75 and T = 2. The highlighted point is the worked example (q₅ = 0.80, q₁₀ ≈ 0.951, α₁₀ ≈ 0.353).', 'q₁₅ = 0,75 e T = 2. O ponto em destaque é o exemplo numérico (q₅ = 0,80, q₁₀ ≈ 0,951, α₁₀ ≈ 0,353).')}>
-        <Plot3D language={language} title={surfaceTitle} initialView={[105, 38]} bounds={[[0, 0, .2], [1.6, 1.6, .5]]} axes={['q₅', 'q₁₀', 'α₁₀']}
-          surfaces={[{ x: [0, 1.6], y: [0, 1.6], color: blue, fn: (x, y) => Math.exp(y / 2) / (Math.exp(x / 2) + Math.exp(y / 2) + Math.exp(.75 / 2)) }]}
-          lines={[{ points: [[ratio[0], ratio[1], weights[1]]], color: peach, labels: { 0: 'α₁₀' } }]} />
-      </Figure>
+      <DwaSimulator language={language} />
     </>,
     backpropagation: <>
       <Figure title={gradientTitle} caption={t('The lilac bars sum the three gradients using the DWA weights. Opposite signs along H₁ partially cancel.', 'As barras lilás somam os três gradientes usando os pesos DWA. Sinais opostos em H₁ se compensam parcialmente.')}>
@@ -172,10 +136,7 @@ function figures(language: Language): Record<string, ReactNode> {
           { points: Array.from({ length: 6 }, (_, i) => { const u = 2 * .6 ** i; return [u, u * u / 2]; }), color: peach, kind: 'dots' },
         ]} />
       </Figure>
-      <Figure title={bowlTitle} caption={t('The calculated path starts at (1.9, −1.7) and approaches the minimum (0, 0).', 'A trajetória calculada começa em (1,9, −1,7) e se aproxima do mínimo (0, 0).')}>
-        <Plot3D language={language} title={bowlTitle} bounds={[[-2, -2, 0], [2, 2, 6]]} axes={['u', 'v', 'J(u,v)']} surfaces={[{ x: [-2, 2], y: [-2, 2], color: blue, fn: quadratic }]}
-          lines={[{ points: trajectory, color: peach, labels: { 0: 'u₀,v₀' } }, { points: [[0, 0, 0]], color: jade, labels: { 0: 'min' } }]} />
-      </Figure>
+      <DescentSimulator language={language} />
       <Figure title={tangentTitle} caption={t('The blue mesh is J. The peach plane meets it at (1, 0.5, 0.75). The lilac segment follows the linearized descent step.', 'A malha azul é J. O plano laranja toca a função em (1, 0,5, 0,75). O segmento lilás acompanha o passo de descida linearizado.')}>
         <Plot3D language={language} title={tangentTitle} bounds={[[-1.5, -1.5, -1], [1.5, 1.5, 3.5]]} axes={['u', 'v', 'J(u,v)']} surfaces={[
           { x: [-1.5, 1.5], y: [-1.5, 1.5], color: blue, fn: quadratic, meshOnly: true },
@@ -199,7 +160,7 @@ export default function MtlArticle({ language }: { language: Language }) {
   return <div className="mtl-article">
     <div className="mtl-byline"><strong>Andrey Souza</strong><span>·</span><span>{pt ? 'Engenharia de Computação, FURG' : 'Computer Engineering, FURG'}</span></div>
     <div className="mtl-actions"><a href={mtlPdf} download>{pt ? 'Baixar o artigo original (PDF, PT)' : 'Download the original article (PDF, PT)'}</a></div>
-    <Flow pt={pt} />
+    <FlowSimulator language={language} />
     <nav className="mtl-contents" aria-label={pt ? 'Nesta página' : 'On this page'}>
       <h2>{pt ? 'Nesta página' : 'On this page'}</h2>
       <ol>{mtlSections.map(section => <li key={section.id}><a href={'#' + section.id}>{section.title[language]}</a></li>)}</ol>
