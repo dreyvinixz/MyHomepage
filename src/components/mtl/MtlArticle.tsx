@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, type ReactNode } from 'react';
 import type { Language } from '../../translations';
 import { mtlPdf, mtlSections, references } from '../../content/mtl';
 import { blue, jade, peach, lilac, sample, Figure, Legend, Plot2D, Plot3D } from './Plots';
-import { DescentSimulator, DwaSimulator, FlowSimulator } from './Simulators';
-import { evaluateHeads, first, horizons, initialHidden, quadratic, ratio, second, targets, weights } from './model';
+import { DescentSimulator, DwaSimulator, EncoderGradientSimulator, FlowSimulator, HeadSimulator } from './Simulators';
+import { evaluateHeads, first, horizons, initialHidden, quadratic, ratio, second, sumGradients, targets, weights } from './model';
 import './MtlArticle.css';
 
 const colors = [blue, peach, jade];
@@ -11,8 +11,8 @@ const results = evaluateHeads(initialHidden);
 const logits = results.map(result => result.logits);
 const p = results.map(result => result.probability);
 const loss = results.map(result => result.loss);
-const gradient = [[-3 * (1 - p[0]), -(1 - p[0]), 2 * (1 - p[0])], [p[1], p[1], -p[1]], [-2 * p[2], 0, p[2]]];
-const combined = gradient[0].map((_, i) => gradient.reduce((sum, g, j) => sum + g[i] * weights[j], 0));
+const gradient = results.map(result => result.gradient);
+const combined = sumGradients(gradient, weights);
 const price = sample(60, 1, 60, s => 130000 + 4.8 * (s - 1) + 65 * Math.sin((s - 1) * .32) + 24 * Math.sin((s - 1) * 1.8) - Math.max(0, s - 45) * 13);
 const cubePositions = Array.from({ length: 24 }, (_, i): [number, number, number] => [Math.floor(i / 6), Math.floor(i / 2) % 3, i % 2]);
 
@@ -64,18 +64,7 @@ function figures(language: Language): Record<string, ReactNode> {
       </Figure>
     </>,
     heads: <>
-      <Figure title={t('Inside the 5-minute head', 'Dentro da cabeça de 5 minutos')} caption={t('Each row of V₅ multiplies the same three hidden coordinates. Softmax turns the two logits into probabilities.', 'Cada linha de V₅ multiplica as mesmas três coordenadas ocultas. O softmax converte os dois logits em probabilidades.')}>
-        <div className="mtl-flow">
-          <div className="mtl-node"><b>H = ({fmt(.5, 2)}, {fmt(.1, 2)}, {fmt(-.3, 2)})ᵀ</b></div>
-          <span aria-hidden="true">↓</span>
-          <div className="mtl-recurrence">
-            <div className="mtl-node">{t('Class 0 weights', 'Pesos da classe 0')} <b>(−1, 0, 1)</b><span>a₅,₀ = {fmt(-.8, 2)}</span></div>
-            <div className="mtl-node">{t('Class 1 weights', 'Pesos da classe 1')} <b>(2, 1, −1)</b><span>a₅,₁ = {fmt(1.4, 2)}</span></div>
-          </div>
-          <span aria-hidden="true">↓</span>
-          <div className="mtl-node">Softmax <b>p₅ = {fmt(p[0] * 100, 2)}%</b></div>
-        </div>
-      </Figure>
+      <HeadSimulator language={language} />
       <Table caption={t('Outputs from the three classification heads', 'Saídas das três cabeças classificatórias')} headers={[t('Horizon', 'Horizonte'), 'aₖ,₀', 'aₖ,₁', t('P(up)', 'P(alta)'), t('P(class 0)', 'P(classe 0)'), t('True class', 'Classe real'), t('Predicted class', 'Classe prevista'), 'ℒₖ']}
       rows={horizons.map((k, i) => [k + ' min', ...logits[i].map(value => fmt(value, 2)), fmt(p[i], 5), fmt(1 - p[i], 5), targets[i], Number(p[i] >= .5), fmt(loss[i], 6)])} />
     </>,
@@ -116,17 +105,7 @@ function figures(language: Language): Record<string, ReactNode> {
         series={[...gradient, combined].map((values, i) => ({ points: values.map((value, j) => [j + 1, value]), kind: 'bars', color: [...colors, lilac][i] }))} />
         <Legend entries={[...seriesLabels, [lilac, 'DWA']]} />
       </Figure>
-      <Figure title={t('How the encoder receives gradients', 'Como o encoder recebe gradientes')} caption={t('The individual head gradients add at H before BPTT carries the signal across the recurrent steps.', 'Os gradientes das cabeças se somam em H antes de a BPTT propagar o sinal pelos passos recorrentes.')}>
-        <div className="mtl-flow">
-          <div className="mtl-node">{t('Shared GRU parameters', 'Parâmetros da GRU compartilhada')} <b>∇θℒ</b></div>
-          <span aria-hidden="true">↑</span>
-          <div className="mtl-node">BPTT <b>g₆₀ = ∑ₖ αₖgₖ</b></div>
-          <div className="mtl-branches">{horizons.map((k, i) => <div key={k}>
-            <span aria-hidden="true">↑</span>
-            <div className="mtl-node" style={{ borderColor: colors[i] }}>{k} min <b>{['α₅g₅', 'α₁₀g₁₀', 'α₁₅g₁₅'][i]}</b></div>
-          </div>)}</div>
-        </div>
-      </Figure>
+      <EncoderGradientSimulator language={language} />
     </>,
     descent: <>
       <Figure title={descentTitle} caption={t('The dots follow uⱼ₊₁ = 0.6uⱼ, starting at u₀ = 2. The straight line is the tangent at u₀.', 'Os pontos seguem uⱼ₊₁ = 0,6uⱼ a partir de u₀ = 2. A reta é a tangente em u₀.')}>
@@ -157,6 +136,9 @@ function figures(language: Language): Record<string, ReactNode> {
 export default function MtlArticle({ language }: { language: Language }) {
   const pt = language === 'pt';
   const artwork = figures(language);
+  useLayoutEffect(() => {
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' });
+  }, []);
   return <div className="mtl-article">
     <div className="mtl-byline"><strong>Andrey Souza</strong><span>·</span><span>{pt ? 'Engenharia de Computação, FURG' : 'Computer Engineering, FURG'}</span></div>
     <div className="mtl-actions"><a href={mtlPdf} download>{pt ? 'Baixar o artigo original (PDF, PT)' : 'Download the original article (PDF, PT)'}</a></div>

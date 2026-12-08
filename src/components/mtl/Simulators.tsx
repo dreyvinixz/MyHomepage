@@ -1,13 +1,48 @@
 import { useEffect, useState } from 'react';
 import type { Language } from '../../translations';
 import { Figure, Plot3D, blue, jade, peach } from './Plots';
-import { dwaWeights, evaluateHeads, horizons, initialHidden, quadratic, ratio, targets, weights } from './model';
+import { dwaWeights, evaluateHeads, headWeights, type HiddenState, horizons, initialHidden, quadratic, ratio, sumGradients, targets, weights } from './model';
 
 const colors = [blue, peach, jade];
 const axes = ['H₁', 'H₂', 'H₃'];
 type Direction = 'forward' | 'backward';
 type Animation = { id: number; direction: Direction };
 
+const splitThree = ['M150 0 V14 H50 V30', 'M150 0 V30', 'M150 0 V14 H250 V30'];
+const mergeThree = ['M50 0 V16 H150 V30', 'M150 0 V30', 'M250 0 V16 H150 V30'];
+
+function localizedNumber(language: Language, digits: number) {
+  return new Intl.NumberFormat(language === 'pt' ? 'pt-BR' : 'en', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+
+function useFlowAnimation() {
+  const [animation, setAnimation] = useState<Animation | null>(null);
+  const [runCount, setRunCount] = useState(0);
+  useEffect(() => {
+    if (!animation) return;
+    const timer = window.setTimeout(() => setAnimation(null), 1960);
+    return () => window.clearTimeout(timer);
+  }, [animation]);
+  function play(direction: Direction) {
+    setRunCount(runCount + 1);
+    setAnimation({ id: runCount + 1, direction });
+  }
+  return { animation, play, clear: () => setAnimation(null) };
+}
+
+function HiddenControls({ language, hidden, setHidden }: { language: Language; hidden: HiddenState; setHidden: (values: HiddenState) => void }) {
+  const format = localizedNumber(language, 2);
+  return <div className="mtl-sim-controls">
+    {axes.map((label, index) => <label key={label}><span>{label}</span>
+      <input type="range" min="-1" max="1" step=".01" value={hidden[index]} onChange={event => {
+        const next: HiddenState = [...hidden];
+        next[index] = Number(event.target.value);
+        setHidden(next);
+      }} />
+      <output>{format.format(hidden[index])}</output>
+    </label>)}
+  </div>;
+}
 function Connectors({ paths, stage }: { paths: string[]; stage: number }) {
   return <svg className="mtl-connectors" viewBox="0 0 300 30" preserveAspectRatio="none" aria-hidden="true">
     {paths.map((path, i) => <g key={path}><path className="mtl-connection" d={path} data-highlight={paths.length > 1 ? i : undefined} /><path className="mtl-pulse" d={path} pathLength={1} data-stage={stage} /></g>)}
@@ -18,25 +53,13 @@ export function FlowSimulator({ language }: { language: Language }) {
   const pt = language === 'pt';
   const [hidden, setHidden] = useState(initialHidden);
   const [active, setActive] = useState(0);
-  const [animation, setAnimation] = useState<Animation | null>(null);
-  const [runCount, setRunCount] = useState(0);
+  const { animation, play, clear } = useFlowAnimation();
   const results = evaluateHeads(hidden);
   const total = results.reduce((sum, result, index) => sum + result.loss * weights[index], 0);
   const format = new Intl.NumberFormat(pt ? 'pt-BR' : 'en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const percent = new Intl.NumberFormat(pt ? 'pt-BR' : 'en', { style: 'percent', maximumFractionDigits: 1 });
   const lossFormat = new Intl.NumberFormat(pt ? 'pt-BR' : 'en', { minimumFractionDigits: 4, maximumFractionDigits: 4 });
   const title = pt ? 'Da janela à perda multitarefa' : 'From the window to the multitask loss';
-
-  useEffect(() => {
-    if (!animation) return;
-    const timeout = window.setTimeout(() => setAnimation(null), 1960);
-    return () => window.clearTimeout(timeout);
-  }, [animation]);
-
-  function play(direction: Direction) {
-    setRunCount(runCount + 1);
-    setAnimation({ id: runCount + 1, direction });
-  }
 
   return <Figure title={title} caption={pt
     ? 'Os alvos históricos são 1, 0 e 0. Os três pesos DWA do manuscrito ficam fixos neste quadro. Ao mover H, você simula a saída do encoder antes de aplicar as cabeças.'
@@ -45,8 +68,8 @@ export function FlowSimulator({ language }: { language: Language }) {
     <div className="mtl-flow mtl-simulator" data-active={active} data-motion={animation?.direction}>
       <div className="mtl-node mtl-sim-core"><span>{pt ? 'Janela causal' : 'Causal window'}</span><b>60 × 5</b></div>
       <div className="mtl-connector-slot" key={'input-' + animation?.id}><Connectors paths={['M150 0 V30']} stage={0} /></div>
-      <div className="mtl-node mtl-sim-core"><span>{pt ? 'GRU compartilhada' : 'Shared GRU'}</span><b>H = h₆₀</b></div>
-      <div className="mtl-connector-slot" key={'split-' + animation?.id}><Connectors paths={['M150 0 V14 H50 V30', 'M150 0 V30', 'M150 0 V14 H250 V30']} stage={1} /></div>
+      <div className="mtl-node mtl-sim-core mtl-flow-receiver"><span>{pt ? 'GRU compartilhada' : 'Shared GRU'}</span><b>H = h₆₀</b></div>
+      <div className="mtl-connector-slot" key={'split-' + animation?.id}><Connectors paths={splitThree} stage={1} /></div>
       <div className="mtl-sim-branches" role="group" aria-label={pt ? 'Selecionar horizonte' : 'Select horizon'}>
         {results.map((result, i) => <button key={horizons[i]} type="button" className="mtl-node mtl-head-button" aria-pressed={active === i} onClick={() => setActive(i)}>
           <span>{horizons[i]} min</span><b>{percent.format(result.probability)}</b>
@@ -59,19 +82,10 @@ export function FlowSimulator({ language }: { language: Language }) {
           <span>{pt ? 'Perda' : 'Loss'}</span><b>{lossFormat.format(result.loss)}</b>
         </div>)}
       </div>
-      <div className="mtl-connector-slot" key={'merge-' + animation?.id}><Connectors paths={['M50 0 V16 H150 V30', 'M150 0 V30', 'M250 0 V16 H150 V30']} stage={3} /></div>
+      <div className="mtl-connector-slot" key={'merge-' + animation?.id}><Connectors paths={mergeThree} stage={3} /></div>
       <div className="mtl-node mtl-sim-core mtl-objective"><span>{pt ? 'Perda ponderada' : 'Weighted loss'}</span><b>{lossFormat.format(total)}</b></div>
     </div>
-    <div className="mtl-sim-controls">
-      {axes.map((label, index) => <label key={label}><span>{label}</span>
-        <input type="range" min="-1" max="1" step=".01" value={hidden[index]} onChange={event => {
-          const next = [...hidden] as typeof hidden;
-          next[index] = Number(event.target.value);
-          setHidden(next);
-        }} />
-        <output>{format.format(hidden[index])}</output>
-      </label>)}
-    </div>
+    <HiddenControls language={language} hidden={hidden} setHidden={setHidden} />
     <div className="mtl-sim-detail" aria-live="polite">
       <strong>{horizons[active]} min</strong>
       <span>Logits <b>{results[active].logits.map(value => format.format(value)).join(' / ')}</b></span>
@@ -82,7 +96,94 @@ export function FlowSimulator({ language }: { language: Language }) {
     <div className="mtl-sim-actions">
       <button type="button" onClick={() => play('forward')}>{pt ? 'Passagem direta' : 'Forward pass'}</button>
       <button type="button" onClick={() => play('backward')}>{pt ? 'Retorno dos gradientes' : 'Trace gradients back'}</button>
-      <button type="button" onClick={() => { setHidden(initialHidden); setActive(0); setAnimation(null); }}>{pt ? 'Restaurar exemplo' : 'Reset example'}</button>
+      <button type="button" onClick={() => { setHidden(initialHidden); setActive(0); clear(); }}>{pt ? 'Restaurar exemplo' : 'Reset example'}</button>
+    </div>
+  </Figure>;
+}
+
+export function HeadSimulator({ language }: { language: Language }) {
+  const pt = language === 'pt';
+  const [hidden, setHidden] = useState(initialHidden);
+  const [selected, setSelected] = useState(1);
+  const { animation, play, clear } = useFlowAnimation();
+  const result = evaluateHeads(hidden)[0];
+  const rows = headWeights[0];
+  const number = localizedNumber(language, 2);
+  const percent = new Intl.NumberFormat(pt ? 'pt-BR' : 'en', { style: 'percent', maximumFractionDigits: 2 });
+  const title = pt ? 'Dentro da cabeça de 5 minutos' : 'Inside the 5-minute head';
+
+  return <Figure title={title} caption={pt
+    ? 'Cada classe usa os mesmos três valores de H e sua própria linha de pesos. A soma dos produtos dá o logit, e o softmax converte os dois logits em probabilidades.'
+    : 'Each class uses the same three values of H and its own row of weights. Summing the products gives the logit, and softmax converts the two logits into probabilities.'}>
+    <p className="mtl-sim-intro">{pt ? 'Selecione uma classe e altere H para acompanhar seus produtos e sua probabilidade.' : 'Select a class and change H to see its products and probability.'}</p>
+    <div className="mtl-flow mtl-simulator" data-active={selected} data-motion={animation?.direction}>
+      <div className="mtl-node mtl-sim-core"><span>{pt ? 'Estado oculto H' : 'Hidden state H'}</span><b>[{hidden.map(value => number.format(value)).join(' · ')}]</b></div>
+      <div className="mtl-connector-slot" key={'head-split-' + animation?.id}><Connectors paths={['M150 0 V14 H75 V30', 'M150 0 V14 H225 V30']} stage={0} /></div>
+      <div className="mtl-sim-branches mtl-sim-two-columns" role="group" aria-label={pt ? 'Selecionar classe' : 'Select class'}>
+        {rows.map((row, index) => <button key={index} type="button" className="mtl-node mtl-head-button" aria-pressed={selected === index} onClick={() => setSelected(index)}>
+          <span>{pt ? 'Classe' : 'Class'} {index}</span><b>{number.format(result.logits[index])}</b>
+          <small>{pt ? 'Pesos' : 'Weights'} [{row.join(' · ')}]</small>
+        </button>)}
+      </div>
+      <div className="mtl-connector-slot" key={'head-merge-' + animation?.id}><Connectors paths={['M75 0 V16 H150 V30', 'M225 0 V16 H150 V30']} stage={1} /></div>
+      <div className="mtl-node mtl-sim-core mtl-objective"><span>Softmax</span><b>{pt ? 'P(alta)' : 'P(up)'} = {percent.format(result.probability)}</b></div>
+    </div>
+    <HiddenControls language={language} hidden={hidden} setHidden={setHidden} />
+    <div className="mtl-sim-detail" aria-live="polite">
+      {axes.map((axis, index) => <span key={axis}>{axis} × {rows[selected][index]} = <b>{number.format(hidden[index] * rows[selected][index])}</b></span>)}
+      <span>{pt ? 'Probabilidade da classe' : 'Class probability'} <b>{percent.format(selected === 1 ? result.probability : 1 - result.probability)}</b></span>
+    </div>
+    <div className="mtl-sim-actions">
+      <button type="button" onClick={() => play('forward')}>{pt ? 'Animar cálculo' : 'Animate calculation'}</button>
+      <button type="button" onClick={() => { setHidden(initialHidden); setSelected(1); clear(); }}>{pt ? 'Restaurar exemplo' : 'Reset example'}</button>
+    </div>
+  </Figure>;
+}
+
+export function EncoderGradientSimulator({ language }: { language: Language }) {
+  const pt = language === 'pt';
+  const [hidden, setHidden] = useState(initialHidden);
+  const [selected, setSelected] = useState(1);
+  const [weighted, setWeighted] = useState(true);
+  const { animation, play, clear } = useFlowAnimation();
+  const results = evaluateHeads(hidden);
+  const factors = weighted ? weights : [1 / 3, 1 / 3, 1 / 3];
+  const contributions = results.map((result, i) => result.gradient.map(value => value * factors[i]));
+  const total = sumGradients(results.map(result => result.gradient), factors);
+  const number = localizedNumber(language, 5);
+  const vector = (values: number[]) => '[' + values.map(value => number.format(value)).join(' · ') + ']';
+  const title = pt ? 'Como o encoder recebe gradientes' : 'How the encoder receives gradients';
+
+  return <Figure title={title} caption={pt
+    ? 'O gradiente em H é a soma das três contribuições. A BPTT propaga esse sinal pelos passos anteriores da GRU.'
+    : 'The gradient at H is the sum of the three contributions. BPTT carries that signal through the preceding GRU steps.'}>
+    <p className="mtl-sim-intro">{pt ? 'Compare DWA com pesos uniformes e selecione um horizonte para ver seu gradiente antes e depois da ponderação.' : 'Compare DWA with uniform weights and select a horizon to see its gradient before and after weighting.'}</p>
+    <div className="mtl-flow mtl-simulator" data-active={selected} data-motion={animation?.direction}>
+      <div className="mtl-node mtl-sim-core mtl-flow-receiver"><span>{pt ? 'GRU compartilhada' : 'Shared GRU'}</span><b>BPTT → ∇θℒ</b></div>
+      <div className="mtl-connector-slot" key={'encoder-' + animation?.id}><Connectors paths={['M150 0 V30']} stage={1} /></div>
+      <div className="mtl-node mtl-sim-core mtl-objective"><span>{pt ? 'Gradiente em H' : 'Gradient at H'}</span><b>{vector(total)}</b></div>
+      <div className="mtl-connector-slot" key={'encoder-sum-' + animation?.id}><Connectors paths={splitThree} stage={2} /></div>
+      <div className="mtl-sim-branches" role="group" aria-label={pt ? 'Selecionar contribuição' : 'Select contribution'}>
+        {horizons.map((horizon, index) => <button key={horizon} type="button" className="mtl-node mtl-head-button mtl-gradient-branch" aria-pressed={selected === index} onClick={() => setSelected(index)}>
+          <b>{horizon} min</b><small>{pt ? 'Peso' : 'Weight'} {localizedNumber(language, 3).format(factors[index])}</small>
+        </button>)}
+      </div>
+      <div className="mtl-connector-slot" key={'encoder-losses-' + animation?.id}><Connectors paths={mergeThree} stage={3} /></div>
+      <div className="mtl-node mtl-sim-core"><span>{pt ? 'Perdas das três tarefas' : 'Losses from all three tasks'}</span><b>ℒ₅ · ℒ₁₀ · ℒ₁₅</b></div>
+    </div>
+    <HiddenControls language={language} hidden={hidden} setHidden={setHidden} />
+    <div className="mtl-sim-actions" role="group" aria-label={pt ? 'Ponderação' : 'Weighting'}>
+      <button type="button" aria-pressed={weighted} onClick={() => setWeighted(true)}>DWA</button>
+      <button type="button" aria-pressed={!weighted} onClick={() => setWeighted(false)}>{pt ? 'Pesos uniformes' : 'Uniform weights'}</button>
+    </div>
+    <div className="mtl-sim-detail" aria-live="polite">
+      <strong>{horizons[selected]} min</strong>
+      <span>{pt ? 'Gradiente' : 'Gradient'} <b>{vector(results[selected].gradient)}</b></span>
+      <span>{pt ? 'Contribuição ponderada' : 'Weighted contribution'} <b>{vector(contributions[selected])}</b></span>
+    </div>
+    <div className="mtl-sim-actions">
+      <button type="button" onClick={() => play('backward')}>{pt ? 'Animar gradientes' : 'Animate gradients'}</button>
+      <button type="button" onClick={() => { setHidden(initialHidden); setSelected(1); setWeighted(true); clear(); }}>{pt ? 'Restaurar exemplo' : 'Reset example'}</button>
     </div>
   </Figure>;
 }
